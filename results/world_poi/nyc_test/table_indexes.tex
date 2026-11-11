@@ -1,0 +1,35 @@
+% Grid-DBSCAN top-k runtime (s)
+\begin{tabular}{lrrr}
+Index & 1K & 10K & 57K \\ \hline
+rtree & 0.000 & 0.301 & 0.193 \\
+kdtree & \textbf{0.000} & \textbf{0.293} & 0.184 \\
+kdtree:adaptive & 0.000 & 0.308 & 0.193 \\
+kdtree:round\_robin & 0.000 & 0.297 & 0.183 \\
+quadtree & 0.000 & 0.311 & \textbf{0.180} \\
+quadtree:pseudo\_median & 0.000 & 0.308 & 0.182 \\
+quadtree:longest\_axis & 0.000 & 0.318 & 0.181 \\
+\end{tabular}
+
+% microseconds per eps box query
+\begin{tabular}{lrrr}
+Index & 1K & 10K & 57K \\ \hline
+rtree & 2.0 & 2.7 & 3.9 \\
+kdtree & 1.8 & 2.0 & 3.1 \\
+kdtree:adaptive & 1.9 & 2.3 & 3.1 \\
+kdtree:round\_robin & 1.9 & \textbf{2.0} & 3.0 \\
+quadtree & \textbf{1.6} & 2.1 & 2.9 \\
+quadtree:pseudo\_median & 1.6 & 2.2 & \textbf{2.9} \\
+quadtree:longest\_axis & 1.7 & 2.1 & 2.9 \\
+\end{tabular}
+
+% index build time (s)
+\begin{tabular}{lrrr}
+Index & 1K & 10K & 57K \\ \hline
+rtree & 0.000 & 0.001 & 0.007 \\
+kdtree & 0.000 & \textbf{0.001} & 0.006 \\
+kdtree:adaptive & 0.000 & 0.001 & 0.008 \\
+kdtree:round\_robin & \textbf{0.000} & 0.001 & 0.007 \\
+quadtree & 0.000 & 0.001 & \textbf{0.006} \\
+quadtree:pseudo\_median & 0.000 & 0.001 & 0.010 \\
+quadtree:longest\_axis & 0.000 & 0.001 & 0.008 \\
+\end{tabular}

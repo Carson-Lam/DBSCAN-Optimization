@@ -1,0 +1,55 @@
+[2026-11-11 16:04:19] run nyc_test: experiments_poi.py World_POI_trigrams_0.5.csv --bbox=-74.3,40.5,-73.7,40.95 --sizes 1000 10000 0 --eps 0.1 --minpts 20 --tag nyc_test
+[2026-11-11 16:04:19] loaded 6,645,754 points from cache cache\latlon_5f6e20d44d.npz
+[2026-11-11 16:04:19] points shuffled (seed 0)
+[2026-11-11 16:04:19] bbox [-74.3, 40.5, -73.7, 40.95]: 56,976 points
+[2026-11-11 16:04:19] 56,976 points ready in 1s, extent 51 x 50 km, 0.0 GB
+[2026-11-11 16:04:19] ===== experiment: fig5 =====
+[2026-11-11 16:04:19]   n=1,000: rtree 0.09s, grid 0.00s, 0.0 GB
+[2026-11-11 16:04:19]   fig5 n=1,000 grid_topk: 0.000s, 0 range queries
+[2026-11-11 16:04:19]   fig5 n=1,000 vanilla_topk: 0.013s, 1,000 range queries
+[2026-11-11 16:04:19]   fig5 n=1,000 maxrs_topk: 0.021s, 0 range queries
+[2026-11-11 16:04:19]   n=10,000: rtree 0.00s, grid 0.01s, 0.0 GB
+[2026-11-11 16:04:20]   fig5 n=10,000 grid_topk: 0.285s, 3,152 range queries
+[2026-11-11 16:04:21]   fig5 n=10,000 vanilla_topk: 0.202s, 10,000 range queries
+[2026-11-11 16:04:22]   fig5 n=10,000 maxrs_topk: 0.268s, 91 range queries
+[2026-11-11 16:04:22]   n=56,976: rtree 0.01s, grid 0.03s, 0.0 GB
+[2026-11-11 16:04:22]   fig5 n=56,976 grid_topk: 0.197s, 9,612 range queries
+[2026-11-11 16:04:23]   fig5 n=56,976 vanilla_topk: 0.192s, 9,872 range queries
+[2026-11-11 16:04:27]   fig5 n=56,976 maxrs_topk: 1.342s, 9,612 range queries
+[2026-11-11 16:04:29] ===== experiment: fig6 =====
+[2026-11-11 16:04:29]   n=56,976: rtree 0.01s, grid 0.03s, 0.1 GB
+[2026-11-11 16:04:30]   fig6 n=56,976 vanilla_topk: 20 clusters in 0.31s, sizes [9383, 387, 90, 259, 64, 1072, 1044, 141, 274, 321]
+[2026-11-11 16:04:30]   fig6 n=56,976 grid_topk: 20 clusters in 0.33s, sizes [9383, 182, 47, 115, 30, 105, 83, 40, 1044, 1224]
+[2026-11-11 16:04:31]   fig6 n=56,976 maxrs_topk: 20 clusters in 1.45s, sizes [9383, 182, 47, 115, 83, 1224, 30, 86, 46, 187]
+[2026-11-11 16:04:33] ===== experiment: fig7 =====
+[2026-11-11 16:04:33]   fig7 clusters: [['vanilla_topk', 1, 9383, 40.73923238484706, -73.98761101528862], ['vanilla_topk', 2, 387, 40.77878805776336, -73.9527129833472], ['vanilla_topk', 3, 90, 40.94008152669953, -73.83366916881975], ['grid_topk', 1, 9383, 40.73923238484706, -73.98761101528862], ['grid_topk', 2, 182, 40.639543220465306, -73.99874302739919], ['grid_topk', 3, 47, 40.921710394672075, -74.08832012416546]]
+[2026-11-11 16:04:35] ===== experiment: table =====
+[2026-11-11 16:04:35]   table n=1,000 rtree: build 0.00s, grid top-3 0.000s, 0 range queries, 2.0 us per box query
+[2026-11-11 16:04:35]   table n=1,000 kdtree: build 0.00s, grid top-3 0.000s, 0 range queries, 1.8 us per box query
+[2026-11-11 16:04:35]   table n=1,000 kdtree:adaptive: build 0.00s, grid top-3 0.000s, 0 range queries, 1.9 us per box query
+[2026-11-11 16:04:35]   table n=1,000 kdtree:round_robin: build 0.00s, grid top-3 0.000s, 0 range queries, 1.9 us per box query
+[2026-11-11 16:04:35]   table n=1,000 quadtree: build 0.00s, grid top-3 0.000s, 0 range queries, 1.6 us per box query
+[2026-11-11 16:04:35]   table n=1,000 quadtree:pseudo_median: build 0.00s, grid top-3 0.000s, 0 range queries, 1.6 us per box query
+[2026-11-11 16:04:35]   table n=1,000 quadtree:longest_axis: build 0.00s, grid top-3 0.000s, 0 range queries, 1.7 us per box query
+[2026-11-11 16:04:36]   table n=10,000 rtree: build 0.00s, grid top-3 0.301s, 3,152 range queries, 2.7 us per box query
+[2026-11-11 16:04:37]   table n=10,000 kdtree: build 0.00s, grid top-3 0.293s, 3,152 range queries, 2.0 us per box query
+[2026-11-11 16:04:38]   table n=10,000 kdtree:adaptive: build 0.00s, grid top-3 0.308s, 3,152 range queries, 2.3 us per box query
+[2026-11-11 16:04:39]   table n=10,000 kdtree:round_robin: build 0.00s, grid top-3 0.297s, 3,152 range queries, 2.0 us per box query
+[2026-11-11 16:04:40]   table n=10,000 quadtree: build 0.00s, grid top-3 0.311s, 3,152 range queries, 2.1 us per box query
+[2026-11-11 16:04:41]   table n=10,000 quadtree:pseudo_median: build 0.00s, grid top-3 0.308s, 3,152 range queries, 2.2 us per box query
+[2026-11-11 16:04:42]   table n=10,000 quadtree:longest_axis: build 0.00s, grid top-3 0.318s, 3,152 range queries, 2.1 us per box query
+[2026-11-11 16:04:43]   table n=56,976 rtree: build 0.01s, grid top-3 0.193s, 9,612 range queries, 3.9 us per box query
+[2026-11-11 16:04:43]   table n=56,976 kdtree: build 0.01s, grid top-3 0.184s, 9,612 range queries, 3.1 us per box query
+[2026-11-11 16:04:44]   table n=56,976 kdtree:adaptive: build 0.01s, grid top-3 0.193s, 9,612 range queries, 3.1 us per box query
+[2026-11-11 16:04:45]   table n=56,976 kdtree:round_robin: build 0.01s, grid top-3 0.183s, 9,612 range queries, 3.0 us per box query
+[2026-11-11 16:04:46]   table n=56,976 quadtree: build 0.01s, grid top-3 0.180s, 9,612 range queries, 2.9 us per box query
+[2026-11-11 16:04:46]   table n=56,976 quadtree:pseudo_median: build 0.01s, grid top-3 0.182s, 9,612 range queries, 2.9 us per box query
+[2026-11-11 16:04:47]   table n=56,976 quadtree:longest_axis: build 0.01s, grid top-3 0.181s, 9,612 range queries, 2.9 us per box query
+[2026-11-11 16:04:50] ===== fig5: full vanilla runs (slowest, last) =====
+[2026-11-11 16:04:50]   vanilla full n=1,000: started
+[2026-11-11 16:04:50]   vanilla full n=1,000: 0h00m00s, 1,000 range queries, -1 clusters
+[2026-11-11 16:04:52]   vanilla full n=10,000: started
+[2026-11-11 16:04:52]   vanilla full n=10,000: 0h00m00s, 10,000 range queries, 2 clusters
+[2026-11-11 16:04:55]   vanilla full n=56,976: started
+[2026-11-11 16:04:56]   vanilla full n=56,976: 0h00m00s, 56,976 range queries, 230 clusters
+[2026-11-11 16:05:01] done.

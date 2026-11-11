@@ -401,6 +401,12 @@ def parse_args():
     p.add_argument("--sizes", type=int, nargs="+",
                    default=[1_000, 10_000, 100_000, 1_000_000, 0],
                    help="point counts for fig5 and the table; 0 = all points")
+    p.add_argument("--scale-eps", choices=["core-share", "sqrt", "none"],
+                   default="core-share",
+                   help="eps for the smaller samples in fig5 and the table "
+                        "(minPts stays fixed). core-share (default): same share "
+                        "of core points as the full data. sqrt: eps*sqrt(N/n). "
+                        "none: same eps everywhere")
     p.add_argument("--fig-k", type=int, default=3,
                    help="k for fig5, fig7 and the table (default 3)")
     p.add_argument("--fig6-kmax", type=int, default=20,
@@ -459,6 +465,11 @@ def main():
     save_summary()
     if args.probe:
         probe(xy, sorted(set(args.eps) | {0.05, 0.1, 0.2, 0.5}), log)
+        sizes = _sizes(args, len(xy))
+        for mode in ("core-share", "sqrt"):
+            e = eps_by_size(xy, sizes, args.eps[0], args.minpts, mode, log)
+            log(f"eps per sample size ({mode}, minPts={args.minpts}): " +
+                ", ".join(f"{_fmt_n(n)}: {v:.4g} km" for n, v in e.items()))
         return
 
     for exp in args.exp:
@@ -615,12 +626,12 @@ def check_experiment(args, xy, log, out, summary, save_summary):
 
     log("check: done.")
 
-# ===========================================================================================
-# ===========================================================================================
-# ===========================================================================================
 
+
+# ===========================================================================
 # Paper figures: fig5 (scaling), fig6 (top-k quality), fig7 (top-k map),
 # table (Grid-DBSCAN with each Indexicon index)
+# ===========================================================================
 
 # Names and styles in the plots. Change labels here to rename methods.
 STYLE = {
@@ -717,16 +728,98 @@ def _build(xy, eps, log, kind="rtree"):
 
 
 # ---------------------------------------------------------------------------
+# eps for smaller samples
+# ---------------------------------------------------------------------------
+# A random sample of n out of N points is N/n times sparser, so the eps and
+# minPts chosen for the full data find no clusters in it. For the experiments
+# that vary n (fig5 and the table), minPts stays fixed and eps is chosen per
+# sample size:
+#   core-share (default): the eps at which the same share of points is core
+#       as in the full data with the given eps. The clustering is then equally
+#       "hard" at every size: same minPts, same fraction of core points.
+#   sqrt: eps * sqrt(N / n). Keeps the expected neighbourhood size the same
+#       if density were uniform; real data thins out away from city centres,
+#       so this tends to give fewer clusters on small samples.
+#   none: the same eps everywhere.
+
+def _core_share(kd, q, eps, minPts):
+    return float(np.mean(kd.query_ball_point(q, eps, return_length=True,
+                                             workers=-1) >= minPts))
+
+
+def eps_by_size(xy, sizes, eps, minPts, mode, log, n_q=20_000):
+    """{n: eps_n} for every size. The points are already shuffled, so the
+    first points of a sample are a random subset of it."""
+    from scipy.spatial import cKDTree
+    N = len(xy)
+    out = {}
+    if mode == "core-share":
+        kd = cKDTree(xy)
+        target = _core_share(kd, xy[:n_q], eps, minPts)
+        del kd
+        log(f"  eps scaling: {100 * target:.2f}% of points are core at eps={eps:g}, "
+            f"minPts={minPts} on all {N:,} points; matching that share per size")
+    for n in sizes:
+        if n >= N or mode == "none":
+            out[n] = eps
+        elif mode == "sqrt":
+            out[n] = eps * float(np.sqrt(N / n))
+        elif minPts > n:
+            out[n] = float("nan")
+            log(f"  eps scaling: n={n:,} has fewer points than minPts; skipped")
+        else:
+            sub = xy[:n]
+            kd = cKDTree(sub)
+            q = sub[:n_q]
+            lo, hi = eps, eps * float(np.sqrt(N / n))
+            while _core_share(kd, q, hi, minPts) < target and hi < 1e5:
+                lo, hi = hi, hi * 2
+            for _ in range(30):                      # bisection on a log scale
+                mid = float(np.sqrt(lo * hi))
+                if _core_share(kd, q, mid, minPts) < target:
+                    lo = mid
+                else:
+                    hi = mid
+            out[n] = hi
+        if n in out and out[n] > 300:
+            log(f"  warning: eps={out[n]:,.0f} km at n={n:,} is wider than the gaps "
+                f"between projection zones; clusters at this size are continental")
+    return out
+
+
+def _eps_for(args, xy, n, log, out):
+    """eps for an n-point sample, computed once per results folder and kept
+    in scaled_eps.json so resumed runs use the same values."""
+    path = out / "scaled_eps.json"
+    key = f"{args.scale_eps}|{args.eps[0]}|{args.minpts}|{len(xy)}"
+    table = json.loads(path.read_text()) if path.exists() else {}
+    if key not in table:
+        sizes = _sizes(args, len(xy))
+        table[key] = {str(k): v for k, v in
+                      eps_by_size(xy, sizes, args.eps[0], args.minpts,
+                                  args.scale_eps, log).items()}
+        path.write_text(json.dumps(table, indent=2))
+        log("  eps per size: " + ", ".join(f"{_fmt_n(int(k))}: {v:.4g} km"
+                                            for k, v in table[key].items()))
+    if str(n) not in table[key]:
+        table[key].update({str(k): v for k, v in eps_by_size(
+            xy, [n], args.eps[0], args.minpts, args.scale_eps, log).items()})
+        path.write_text(json.dumps(table, indent=2))
+    return float(table[key][str(n)])
+
+
+# ---------------------------------------------------------------------------
 # Figure 5: runtime and range queries vs. number of points
 # ---------------------------------------------------------------------------
-FIG5_FIELDS = ["n", "method", "k", "seconds", "range_queries", "clusters",
+FIG5_FIELDS = ["n", "eps", "method", "k", "seconds", "range_queries", "clusters",
                "finished", "note"]
 
 
 def fig5_experiment(args, xy, lat, lon, log, out):
     """The fast methods at every size. The full vanilla runs come last
     (fig5_full), after every other experiment, because they can take a day."""
-    eps, m, k = _eps(args, log), args.minpts, args.fig_k
+    _eps(args, log)
+    m, k = args.minpts, args.fig_k
     rows = Rows(out / "fig5_scaling.csv", FIG5_FIELDS)
     methods = ["grid_topk", "vanilla_topk"] + ([] if args.no_maxrs else ["maxrs_topk"])
     for n in _sizes(args, len(xy)):
@@ -734,19 +827,23 @@ def fig5_experiment(args, xy, lat, lon, log, out):
                 if not rows.has(n=n, method=mt)]
         if not todo:
             continue
+        eps = _eps_for(args, xy, n, log, out)
+        if not np.isfinite(eps):
+            continue
         sub = xy[:n]
         tree, grid, t_tree, t_grid = _build(sub, eps, log)
         if "build_rtree" in todo:
-            rows.add(n=n, method="build_rtree", seconds=t_tree, finished=True)
+            rows.add(n=n, eps=eps, method="build_rtree", seconds=t_tree, finished=True)
         if "build_grid" in todo:
-            rows.add(n=n, method="build_grid", seconds=t_grid, finished=True)
+            rows.add(n=n, eps=eps, method="build_grid", seconds=t_grid, finished=True)
         for mt in methods:
             if mt not in todo:
                 continue
             lab, dt, rq = _timed(mt, sub, eps, m, k, tree, grid, args.fig_refine, args.repeats)
-            rows.add(n=n, method=mt, k=k, seconds=dt, range_queries=rq,
+            rows.add(n=n, eps=eps, method=mt, k=k, seconds=dt, range_queries=rq,
                      clusters=int(lab.max()), finished=True)
-            log(f"  fig5 n={n:,} {mt}: {dt:.3f}s, {rq:,} range queries")
+            log(f"  fig5 n={n:,} eps={eps:.4g} {mt}: {dt:.3f}s, {rq:,} range "
+                f"queries, {int(lab.max())} clusters")
         del tree, grid
     make_plots(out, log)
 
@@ -754,11 +851,14 @@ def fig5_experiment(args, xy, lat, lon, log, out):
 def fig5_full(args, xy, log, out):
     """Full vanilla DBSCAN at every size, smallest first. No time limit unless
     --baseline-hours; a stopped run is recorded as did-not-finish (DNF)."""
-    eps, m = _eps(args, log), args.minpts
+    m = args.minpts
     rows = Rows(out / "fig5_scaling.csv", FIG5_FIELDS)
     (out / "labels").mkdir(exist_ok=True)
     for n in _sizes(args, len(xy)):
         if rows.has(n=n, method="vanilla_full"):
+            continue
+        eps = _eps_for(args, xy, n, log, out)
+        if not np.isfinite(eps):
             continue
         sub = xy[:n]
         tree = IndexiconIndex(sub)
@@ -779,12 +879,12 @@ def fig5_full(args, xy, log, out):
         try:
             lab, _, rq = DBSCAN_indexed(sub, eps, m, tree=tree, progress=progress)
         except (_OutOfTime, KeyboardInterrupt) as e:
-            rows.add(n=n, method="vanilla_full", seconds=state["el"],
+            rows.add(n=n, eps=eps, method="vanilla_full", seconds=state["el"],
                      range_queries=state["rq"], finished=False, note=type(e).__name__)
             log(f"  vanilla full n={n:,}: DID NOT FINISH after {hms(state['el'])}")
             break                      # larger n would not finish either
         dt = time.perf_counter() - state["t0"]
-        rows.add(n=n, method="vanilla_full", seconds=dt, range_queries=rq,
+        rows.add(n=n, eps=eps, method="vanilla_full", seconds=dt, range_queries=rq,
                  clusters=int(lab.max()), finished=True)
         log(f"  vanilla full n={n:,}: {hms(dt)}, {rq:,} range queries, "
             f"{int(lab.max()):,} clusters")
@@ -904,7 +1004,7 @@ def fig7_experiment(args, xy, lat, lon, log, out):
 # ---------------------------------------------------------------------------
 # Table: Grid-DBSCAN top-k with each Indexicon index
 # ---------------------------------------------------------------------------
-TABLE_FIELDS = ["index", "n", "build_seconds", "grid_topk_seconds",
+TABLE_FIELDS = ["index", "n", "eps", "build_seconds", "grid_topk_seconds",
                 "range_queries", "box_query_us", "index_mb"]
 
 
@@ -923,11 +1023,15 @@ def _box_query_us(tree, xy, eps, n_q=100_000):
 
 
 def table_experiment(args, xy, lat, lon, log, out):
-    eps, m, k = _eps(args, log), args.minpts, args.fig_k
+    _eps(args, log)
+    m, k = args.minpts, args.fig_k
     rows = Rows(out / "table_indexes.csv", TABLE_FIELDS)
     for n in _sizes(args, len(xy)):
         todo = [kind for kind in args.indexes if not rows.has(index=kind, n=n)]
         if not todo:
+            continue
+        eps = _eps_for(args, xy, n, log, out)
+        if not np.isfinite(eps):
             continue
         sub = xy[:n]
         grid = HierarchicalGridIndex(sub, eps_min=eps, eps_max=eps)   # shared
@@ -938,7 +1042,7 @@ def table_experiment(args, xy, lat, lon, log, out):
             _, dt, rq = _timed("grid_topk", sub, eps, m, k, tree, grid,
                                args.fig_refine, args.repeats)
             us = _box_query_us(tree, sub, eps)
-            rows.add(index=kind, n=n, build_seconds=tb, grid_topk_seconds=dt,
+            rows.add(index=kind, n=n, eps=eps, build_seconds=tb, grid_topk_seconds=dt,
                      range_queries=rq, box_query_us=us,
                      index_mb=tree.nbytes() / 2**20)
             log(f"  table n={n:,} {kind}: build {tb:.2f}s, grid top-{k} {dt:.3f}s, "
@@ -1006,9 +1110,11 @@ def _plot_fig5(out):
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xticks(all_n)
-        ax.set_xticklabels([_fmt_n(v) for v in all_n])
+        eps_at = {int(r["n"]): float(r["eps"]) for r in rows if r.get("eps")}
+        ax.set_xticklabels([_fmt_n(v) + (f"\neps={eps_at[v]:.3g}" if v in eps_at else "")
+                            for v in all_n])
         ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-        ax.set_xlabel("Number of points (n)")
+        ax.set_xlabel("Number of points (n), eps in km")
         ax.set_ylabel("Runtime (seconds)" if col == 0 else "Range queries issued")
         ax.set_title(title)
         ax.grid(True, which="major", alpha=0.3)
