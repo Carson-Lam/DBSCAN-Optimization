@@ -188,3 +188,6 @@ so algorithhm should still be faster. Building the grid can be overhead.
 11/11/26 (2):
 - Made testing suite (experiments_poi.py)
 - Fixed buggy single scan MaxRS in algorithms.py 
+- Archived old testing suite (experiments.py)
+- Added scalability for scaling test (eps can't be fixed for small samples)
+    - Works by choosing eps that ends up with around 3% core
